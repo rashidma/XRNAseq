@@ -3,7 +3,7 @@ process GSEA_FGSEA {
     publishDir "${params.outdir}/gsea", mode: 'copy'
 
     // Same custom image as modules/deseq2.nf -- see that file's container note.
-    container 'xrnaseq-r-analysis:1.0.1'
+    container 'ghcr.io/rashidma/xrnaseq-r-analysis:1.1.0'
     label 'process_low'
 
     input:

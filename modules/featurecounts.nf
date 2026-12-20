@@ -19,6 +19,7 @@ process FEATURECOUNTS {
         -T ${task.cpus} \\
         -a ${gtf} \\
         -o gene_counts.txt \\
+        -s ${params.strandedness} \\
         -p --countReadPairs --primary \\
         ${bam_files.join(' ')}
     """

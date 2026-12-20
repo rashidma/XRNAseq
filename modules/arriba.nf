@@ -24,6 +24,7 @@ process ARRIBA {
         -g ${gtf} \\
         -b ${blacklist} \\
         -k ${known_fusions} \\
+        -t ${known_fusions} \\
         -o ${sample_id}.fusions.tsv \\
         -O ${sample_id}.fusions.discarded.tsv
     """

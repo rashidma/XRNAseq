@@ -1,8 +1,9 @@
 # XRNAseq — Custom Multi-Modal RNA-seq Pipeline (Nextflow DSL2)
 
-A hand-rolled (no nf-core) Nextflow DSL2 pipeline that runs unmodified on a local Ubuntu
-workstation, KAIMRC's Slurm HPC, and Google Cloud Batch, and performs five RNA-seq analysis
-modalities from one shared alignment per sample:
+A Nextflow DSL2 pipeline that performs five RNA-seq analysis modalities from one shared
+alignment per sample. It has been run and validated on a local Ubuntu workstation
+(`-profile docker,local`); configuration templates for Slurm (Singularity) and Google Cloud Batch
+are included but have not yet been tested.
 
 - **Differential gene expression** — featureCounts → DESeq2
 - **RNA-seq variant calling** — GATK Best Practices short variant discovery
@@ -23,8 +24,8 @@ XRNAseq/
 ├── conf/
 │   ├── base.config                 # resource labels (process_low/medium/high/high_memory)
 │   ├── local.config                 # local workstation executor tuning
-│   ├── slurm.config                 # KAIMRC Slurm settings -- TODO placeholders, fill in before use
-│   ├── google_batch.config           # Google Cloud Batch settings -- TODO placeholders
+│   ├── slurm.config                 # Slurm template (untested) -- TODO placeholders, fill in before use
+│   ├── google_batch.config           # Google Cloud Batch template (untested) -- TODO placeholders
 │   └── test.config                   # chr21-subset smoke test wiring
 ├── modules/                          # one process per file
 │   ├── fastqc.nf, trim_galore.nf, star_index.nf, star_align_2pass.nf, samtools.nf,
@@ -42,7 +43,8 @@ XRNAseq/
 │   └── test_genome.fa, test_annotation.gtf, test_known_sites.vcf.gz  # NOT included -- you generate these, see below
 ├── bin/
 │   ├── run_deseq2.R, run_fgsea.R                # R driver scripts called by deseq2.nf / gsea_fgsea.nf
-└── containers/r_analysis/Dockerfile             # custom DESeq2+fgsea image -- you build & host this
+├── containers/r_analysis/Dockerfile             # R + DESeq2/fgsea image (published on ghcr.io)
+└── LICENSE                                       # MIT
 ```
 
 ## Architecture: one alignment per sample, four independent consumers
@@ -69,8 +71,8 @@ expensive branch.
 2. **Java 17+**.
 3. **Docker** (local workstation, Google Batch) or **Singularity** (KAIMRC Slurm — Docker is
    typically not permitted on shared HPC nodes).
-4. For the DGE/GSEA branch: build and push the custom R container (see
-   [Custom R container](#custom-r-container) below) before your first `--run_dge` run.
+4. Nothing to build: all containers, including the R image for DESeq2/fgsea, are pulled from
+   public registries on first use (see [Containers](#containers)).
 
 ## Samplesheet
 
@@ -139,6 +141,26 @@ the raw reference FASTA, not just the STAR index.
 
 Resume after a crash: add `-resume` (Nextflow caches completed tasks).
 
+**Library strandedness.** featureCounts counts unstranded by default (`--strandedness 0`). For
+stranded libraries pass `--strandedness 1` (stranded) or `--strandedness 2` (reversely stranded,
+e.g. Illumina TruSeq Stranded / dUTP). Counting a stranded library as unstranded drops reads where
+genes on opposite strands overlap.
+
+**On/off switches.** `--run_x true` / `--run_x false` (also yes/no, 1/0) are read reliably on the
+command line. For longer runs a parameters file keeps the command short and documents the run:
+
+```yaml
+# params.yaml  ->  nextflow run main.nf -params-file params.yaml -profile docker,local
+samplesheet: samplesheet.csv
+genome_fasta: /ref/Homo_sapiens.GRCh38.dna.primary_assembly.fa
+gtf: /ref/Homo_sapiens.GRCh38.116.gtf
+star_index: /ref/star_index
+contrast: "condition:treated_vs_control"
+run_splicing: true
+read_length: 100
+outdir: results
+```
+
 ## Enabling each modality
 
 ### Differential expression + GSEA (on by default)
@@ -148,7 +170,12 @@ Resume after a crash: add `-resume` (Nextflow caches completed tasks).
 --msigdb_gmt /path/to/h.all.v2024.1.Hs.symbols.gmt   # required for GSEA; download from MSigDB (registration required)
 ```
 If `--msigdb_gmt` isn't supplied, GSEA is skipped with a warning rather than failing the run — you
-still get DESeq2 results.
+still get DESeq2 results. Genes are ranked by the DESeq2 Wald statistic. The ranking uses the
+GTF's gene IDs (Ensembl); for symbol-based MSigDB files the pipeline maps IDs to gene symbols with
+the same GTF (keeping the strongest ID per symbol), tests sets of 15–500 genes, and uses a fixed
+random seed, so results are reproducible. Like all pre-ranked GSEA, gene-set p-values do not
+account for correlation between genes; read enriched sets together with their NES and the
+gene-level DESeq2 results.
 
 ### RNA-seq variant calling
 ```bash
@@ -174,7 +201,10 @@ aren't expressed in the sampled tissue/timepoint.
 Download both from [Arriba's GitHub releases](https://github.com/suhrig/arriba/releases) tarball
 (`database/`) for your genome build — they ship only in the release tarball, not via `git clone`,
 and must be kept in lockstep with the pinned Arriba container version (bump both together
-deliberately).
+deliberately). Arriba 2.5.1's bioconda container also includes them under
+`/usr/local/var/lib/arriba/`. The known-fusions file is used both to rescue known fusions from
+filtering (`-k`) and to fill the `tags` column of the output (`-t`). Arriba accepts both `chr1`
+and `1` chromosome naming.
 
 ### Alternative splicing (rMATS-turbo)
 ```bash
@@ -201,24 +231,18 @@ results/
 └── pipeline_info/                                  # execution report, timeline, trace, DAG
 ```
 
-## Custom R container
+## Containers
 
-No existing public image was confirmed to contain the exact DESeq2 + fgsea + apeglm +
-annotation-package combination this pipeline needs, so `containers/r_analysis/Dockerfile` is
-something you build and host yourself once:
+The DESeq2/fgsea branch uses `ghcr.io/rashidma/xrnaseq-r-analysis:1.1.0` (R 4.6, Bioconductor
+3.23; recipe in `containers/r_analysis/Dockerfile`). The image holds only R and packages: the
+analysis scripts in `bin/` are put on the task `PATH` by Nextflow, so the scripts in this
+repository are always the ones that run. To rebuild the image yourself:
 
 ```bash
-docker build -t ghcr.io/<you>/xrnaseq-r-analysis:1.0.0 -f containers/r_analysis/Dockerfile .
-docker push ghcr.io/<you>/xrnaseq-r-analysis:1.0.0
+docker build -t xrnaseq-r-analysis:local -f containers/r_analysis/Dockerfile .
 ```
 
-Then set that tag in `modules/deseq2.nf` and `modules/gsea_fgsea.nf` (currently
-`PLACEHOLDER_VERIFY_AT_IMPLEMENTATION:xrnaseq-r-analysis`).
-
-## Container tags — verify before relying on them
-
-Most container tags below were checked live against their registries while building this
-pipeline; a couple have no clean public option and need a decision before first use:
+Pinned tool containers:
 
 | Tool | Tag used | Confidence |
 |---|---|---|
@@ -226,6 +250,7 @@ pipeline; a couple have no clean public option and need a decision before first 
 | Arriba | `quay.io/biocontainers/arriba:2.5.1--h87b9561_0` | verified live, Aug 2025 |
 | rMATS-turbo | `xinglab/rmats:v4.3.0` (Docker Hub, **not** biocontainers — no working biocontainers tag exists for rMATS-turbo) | verified live |
 | Bioconductor base | `bioconductor/bioconductor_docker:3.23-r-4.6.0` | verified live |
+| R analysis (DESeq2, fgsea) | `ghcr.io/rashidma/xrnaseq-r-analysis:1.1.0` | used in the SEQC validation |
 | snpEff | `quay.io/biocontainers/snpeff:5.2--hdfd78af_1` | not independently verified — check before relying on it |
 
 ## chr21-subset test assets
@@ -278,13 +303,30 @@ not its actual sensitivity/specificity. `conf/test.config` leaves `--run_fusion`
 reason; test Arriba separately against one of its own published test datasets if you want deeper
 local validation.
 
-## Note on testing
+## Validation
 
-This pipeline's syntax, config-profile merging, and full channel wiring (including the GATK
-7-process chain, the rMATS-turbo group-splitting logic, and the multi-consumer fan-out from one
-shared alignment) were validated with `nextflow run main.nf -preview` across all five modalities —
-that confirms the DAG is structurally sound, but **no actual bioinformatics tool has been run** (no
-containers pulled, no real reference data available in the environment this was built in). Before
-trusting results on a real cohort: run the chr21 smoke test above on your own workstation, then a
-small real subset on KAIMRC Slurm and Google Batch, checking outputs at each new modality before
-scaling up. Paste any Nextflow/tool error output and I'll help debug the relevant module.
+XRNAseq was benchmarked on the SEQC/MAQC data set (GEO GSE47774, BGI site: Universal Human
+Reference RNA (A), human brain RNA (B) and their 3:1 (C) and 1:3 (D) mixtures, 5 replicates
+each, 100 bp paired-end) with Ensembl 116 / GRCh38 and Nextflow 26.04.0.
+
+| Module | Reference | Result |
+|---|---|---|
+| Expression (featureCounts + DESeq2) | SEQC TaqMan qPCR, B vs A, 778 genes | Pearson r = 0.966 for log2 fold change (nf-core/rnaseq 3.28.0: 0.964) |
+| Expression, mixtures | C/D titration | expected order A > C > D > B for 99.4% of genes |
+| GSEA (fgsea) | proliferation and neural gene sets, B vs A | 4/4 Hallmark proliferation sets higher in UHRR; 120/120 significant neural GO:BP sets higher in brain |
+| Alternative splicing (rMATS-turbo) | VastDB neural-specific cassette exons | 98.5% of significant events in the expected direction |
+| Fusion detection (Arriba) | fusions documented in UHRR | 6/6 detected in every UHRR replicate, none in brain |
+| Reproducibility | two independent runs from FASTQ | identical counts; DESeq2 results identical to floating-point precision |
+| Variant calling (GATK) | GIAB HG001 (GM12878 RNA-seq) | in progress |
+
+Compute for the 20 SEQC libraries (backbone + DE, 32 CPUs): 4.1 h wall time, 119 CPU-hours.
+
+## License
+
+MIT — see [LICENSE](LICENSE).
+
+## Citation
+
+If you use XRNAseq, please cite the repository (a Zenodo DOI will be added with the first
+release) and the tools it runs: STAR, Trim Galore, FastQC, samtools, featureCounts, DESeq2, fgsea,
+GATK, Arriba, rMATS-turbo, MultiQC and Nextflow.
