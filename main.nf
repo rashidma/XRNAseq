@@ -151,7 +151,8 @@ workflow {
             params.contrast,
             params.design_formula,
             params.run_gsea,
-            params.msigdb_gmt
+            params.msigdb_gmt,
+            gtf_ch
         )
         multiqc_inputs = multiqc_inputs.mix(QUANTIFICATION.out.summary)
     }

@@ -20,6 +20,7 @@ process DESEQ2 {
     path "ranked_genes.rnk",      emit: ranked_genes
     path "dds.rds",               emit: dds
     path "*.pdf",                 emit: plots
+    path "pca_coordinates.tsv",   emit: pca_coordinates
 
     script:
     """

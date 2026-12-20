@@ -31,6 +31,7 @@ process RMATS_TURBO {
         --od rmats_out --tmp rmats_tmp \\
         -t ${reads_type} \\
         --readLength ${read_length} \\
+        --variable-read-length \\
         --nthread ${task.cpus}
 
     for f in rmats_out/*.MATS.JC.txt; do
