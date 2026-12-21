@@ -1,6 +1,6 @@
 process RMATS_TURBO {
     tag "rmats"
-    publishDir "${params.outdir}/rmats", mode: 'copy'
+    publishDir "${params.outdir}/rmats", mode: params.publish_dir_mode
 
     // No usable rmats-turbo tag exists on quay.io/biocontainers as of
     // implementation time -- the upstream-maintained image is the right
@@ -31,6 +31,7 @@ process RMATS_TURBO {
         --od rmats_out --tmp rmats_tmp \\
         -t ${reads_type} \\
         --readLength ${read_length} \\
+        --variable-read-length \\
         --nthread ${task.cpus}
 
     for f in rmats_out/*.MATS.JC.txt; do

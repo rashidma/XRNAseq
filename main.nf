@@ -1,7 +1,8 @@
 #!/usr/bin/env nextflow
 /*
- * Custom multi-modal RNA-seq pipeline
+ * XRNAseq: multi-modal RNA-seq pipeline
  * Author: Dr. Mamoon Rashid, KAIMRC
+ * Licence: MIT (see LICENSE)
  *
  * Always runs: FastQC -> Trim Galore -> STAR (2-pass, chimeric-aware) -> samtools sort/index
  * Then, gated by --run_* flags, fans the one shared aligned BAM per sample out to:
@@ -46,6 +47,10 @@ def helpMessage() {
     Optional (core):
       --outdir        Output directory (default: results)
       --single_end    Set true for single-end reads (default: false)
+      --strandedness  featureCounts -s: 0 unstranded (default), 1 stranded, 2 reversely stranded
+                      (e.g. 2 for Illumina TruSeq Stranded / dUTP libraries)
+      --publish_dir_mode  how outputs reach --outdir: copy (default), link (hard link, no
+                      extra space; same file system as work/), symlink (points into work/)
 
     Modality toggles (see README for the reference files each one needs):
       --run_dge=true/false              gene-level featureCounts -> DESeq2 (default: true)
@@ -58,7 +63,8 @@ def helpMessage() {
     DGE/splicing/GSEA params:
       --contrast "condition:treated_vs_control"
       --design_formula "~ condition"   (or "~ batch + condition")
-      --msigdb_gmt /path/to/h.all.symbols.gmt   (required if --run_gsea)
+      --msigdb_gmt /path/to/h.all.symbols.gmt   (required if --run_gsea; human MSigDB
+                       symbol files work as-is: Ensembl gene IDs are mapped to symbols via the GTF)
 
     Variant calling params:
       --known_sites /path/or/gs://.../dbsnp.vcf.gz   (.tbi must sit alongside it)
@@ -80,11 +86,21 @@ def helpMessage() {
     """
 }
 
+// Command-line values such as `--run_fusion false` can reach the script as the
+// string "false", which Groovy treats as true. asBool() reads true/false, yes/no
+// and 1/0 (any case) the same way whether they come from the command line, a
+// -params-file or nextflow.config.
+def asBool(value) {
+    if (value instanceof Boolean) return value
+    if (value == null) return false
+    return value.toString().trim().toLowerCase() in ['true', 'yes', 'y', '1']
+}
+
 // Nextflow (modern versions) does not allow bare statements at script top
 // level alongside process/workflow declarations, so validation lives in a
 // function called from inside the workflow block below.
 def checkParams() {
-    if (params.help) {
+    if (asBool(params.help)) {
         helpMessage()
         exit 0
     }
@@ -92,19 +108,27 @@ def checkParams() {
         log.error "Missing required parameters. Run with --help for usage."
         exit 1
     }
-    if ((params.run_variant_calling || params.run_fusion) && !params.genome_fasta) {
+    if ((asBool(params.run_variant_calling) || asBool(params.run_fusion)) && !params.genome_fasta) {
         log.error "--run_variant_calling and --run_fusion both need --genome_fasta (the raw reference FASTA), even when a prebuilt --star_index is supplied."
         exit 1
     }
-    if (params.run_variant_calling && !params.known_sites) {
+    if (asBool(params.run_variant_calling) && !params.known_sites) {
         log.error "--run_variant_calling requires --known_sites (a dbSNP-style known-sites VCF for BQSR)."
         exit 1
     }
-    if (params.run_fusion && (!params.arriba_blacklist || !params.arriba_known_fusions)) {
+    if (asBool(params.run_fusion) && (!params.arriba_blacklist || !params.arriba_known_fusions)) {
         log.error "--run_fusion requires --arriba_blacklist and --arriba_known_fusions (download from Arriba's GitHub release tarball for your genome build)."
         exit 1
     }
-    if (params.run_splicing && !params.read_length) {
+    if (!(params.publish_dir_mode in ['copy', 'link', 'symlink', 'rellink', 'copyNoFollow', 'move'])) {
+        log.error "--publish_dir_mode must be one of: copy, link, symlink, rellink, copyNoFollow, move."
+        exit 1
+    }
+    if (!(params.strandedness.toString() in ['0', '1', '2'])) {
+        log.error "--strandedness must be 0 (unstranded), 1 (stranded) or 2 (reversely stranded), as in featureCounts -s."
+        exit 1
+    }
+    if (asBool(params.run_splicing) && !params.read_length) {
         log.error "--run_splicing requires --read_length (must match your FASTQ read length)."
         exit 1
     }
@@ -123,7 +147,7 @@ workflow {
         .fromPath(params.samplesheet)
         .splitCsv(header: true)
         .map { row ->
-            def reads = params.single_end \
+            def reads = asBool(params.single_end) \
                 ? [ file(row.fastq_1) ] \
                 : [ file(row.fastq_1), file(row.fastq_2) ]
             tuple(row.sample, reads)
@@ -143,33 +167,34 @@ workflow {
         .mix(ALIGNMENT.out.star_log.map { it[1] })
 
     // ---- Differential expression + GSEA ----
-    if (params.run_dge) {
+    if (asBool(params.run_dge)) {
         QUANTIFICATION(ALIGNMENT.out.bam_indexed, gtf_ch)
         DIFFERENTIAL_EXPRESSION(
             QUANTIFICATION.out.counts,
             file(params.samplesheet),
             params.contrast,
             params.design_formula,
-            params.run_gsea,
-            params.msigdb_gmt
+            asBool(params.run_gsea),
+            params.msigdb_gmt,
+            gtf_ch
         )
         multiqc_inputs = multiqc_inputs.mix(QUANTIFICATION.out.summary)
     }
 
     // ---- GATK RNA-seq variant calling ----
-    if (params.run_variant_calling) {
+    if (asBool(params.run_variant_calling)) {
         VARIANT_CALLING(
             ALIGNMENT.out.bam_indexed,
             genome_fasta_ch,
             file(params.known_sites),
             file("${params.known_sites}.tbi"),
             params.snpeff_db,
-            params.run_annotation
+            asBool(params.run_annotation)
         )
     }
 
     // ---- Arriba fusion detection ----
-    if (params.run_fusion) {
+    if (asBool(params.run_fusion)) {
         FUSION(
             ALIGNMENT.out.bam_indexed,
             genome_fasta_ch,
@@ -180,14 +205,14 @@ workflow {
     }
 
     // ---- rMATS-turbo alternative splicing ----
-    if (params.run_splicing) {
+    if (asBool(params.run_splicing)) {
         SPLICING(
             ALIGNMENT.out.bam_indexed,
             samplesheet_rows_ch,
             params.contrast,
             gtf_ch,
             params.read_length,
-            params.single_end,
+            asBool(params.single_end),
             params.rmats_fdr
         )
     }

@@ -98,11 +98,16 @@ vsd <- tryCatch(
     error = function(e) varianceStabilizingTransformation(dds, blind = TRUE)
 )
 pca_data <- plotPCA(vsd, intgroup = contrast_column, returnData = TRUE)
+percent_var <- round(100 * attr(pca_data, "percentVar"), 1)
 pca_plot <- ggplot(pca_data, aes(PC1, PC2, color = .data[[contrast_column]])) +
     geom_point(size = 3) +
     theme_bw() +
-    labs(title = "PCA (VST-transformed counts)")
+    labs(title = "PCA (VST-transformed counts)",
+         x = paste0("PC1: ", percent_var[1], "% variance"),
+         y = paste0("PC2: ", percent_var[2], "% variance"))
 ggsave(file.path(opt$outdir, "pca_plot.pdf"), pca_plot, width = 6, height = 5)
+write.table(pca_data, file.path(opt$outdir, "pca_coordinates.tsv"),
+            sep = "\t", quote = FALSE, row.names = FALSE)
 
 volcano_plot <- ggplot(res_df, aes(log2FoldChange, -log10(pvalue))) +
     geom_point(aes(color = padj < 0.05), alpha = 0.6, na.rm = TRUE) +

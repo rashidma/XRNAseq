@@ -1,6 +1,6 @@
 process GATK_MARKDUPLICATES {
     tag "$sample_id"
-    publishDir "${params.outdir}/variant_calling/markduplicates", mode: 'copy', pattern: "*.metrics.txt"
+    publishDir "${params.outdir}/variant_calling/markduplicates", mode: params.publish_dir_mode, pattern: "*.metrics.txt"
 
     container 'quay.io/biocontainers/gatk4:4.6.2.0--py310hdfd78af_1'
     label 'process_high_memory'

@@ -9,6 +9,7 @@ workflow DIFFERENTIAL_EXPRESSION {
     design_formula // val
     run_gsea       // val: bool
     msigdb_gmt     // path or null
+    gtf            // path: same GTF as featureCounts, for Ensembl ID -> symbol mapping in GSEA
 
     main:
     DESEQ2(counts_matrix, samplesheet, contrast, design_formula)
@@ -21,7 +22,7 @@ workflow DIFFERENTIAL_EXPRESSION {
     if (run_gsea && !msigdb_gmt) {
         log.warn "--run_gsea is true but --msigdb_gmt was not provided -- skipping GSEA. Download a gene set file (e.g. MSigDB Hallmark) and pass it with --msigdb_gmt to enable it."
     } else if (run_gsea) {
-        GSEA_FGSEA(DESEQ2.out.ranked_genes, file(msigdb_gmt))
+        GSEA_FGSEA(DESEQ2.out.ranked_genes, file(msigdb_gmt), gtf)
         gsea_results = GSEA_FGSEA.out.results
     }
 

@@ -1,11 +1,10 @@
 process DESEQ2 {
     tag "deseq2"
-    publishDir "${params.outdir}/deseq2", mode: 'copy'
+    publishDir "${params.outdir}/deseq2", mode: params.publish_dir_mode
 
-    // Custom image -- build containers/r_analysis/Dockerfile and push it
-    // somewhere you control, then set this to your own tag, e.g.:
-    //   container 'ghcr.io/<you>/xrnaseq-r-analysis:1.0.0'
-    container 'xrnaseq-r-analysis:1.0.0'
+    // R + DESeq2/fgsea image (containers/r_analysis/Dockerfile). The script
+    // itself comes from the pipeline's bin/, which Nextflow puts on the PATH.
+    container 'ghcr.io/rashidma/xrnaseq-r-analysis:1.1.0'
     label 'process_medium'
 
     input:
@@ -20,6 +19,7 @@ process DESEQ2 {
     path "ranked_genes.rnk",      emit: ranked_genes
     path "dds.rds",               emit: dds
     path "*.pdf",                 emit: plots
+    path "pca_coordinates.tsv",   emit: pca_coordinates
 
     script:
     """

@@ -31,3 +31,14 @@ files.zip
 
 # Claude Code session artifacts
 .claude/
+
+# Local scratch
+.Rhistory
+*~
+*.patch
+MyReadme.txt
+Dockerfile.gsea
+
+# Local notes (kept on the workstation, not published)
+CLAUDE.md
+WORKSTATION_SETUP.txt
