@@ -1,6 +1,6 @@
 process GATK_VARIANTFILTRATION {
     tag "$sample_id"
-    publishDir "${params.outdir}/variant_calling/filtered", mode: 'copy'
+    publishDir "${params.outdir}/variant_calling/filtered", mode: params.publish_dir_mode
 
     container 'quay.io/biocontainers/gatk4:4.6.2.0--py310hdfd78af_1'
     label 'process_medium'

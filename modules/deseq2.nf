@@ -1,6 +1,6 @@
 process DESEQ2 {
     tag "deseq2"
-    publishDir "${params.outdir}/deseq2", mode: 'copy'
+    publishDir "${params.outdir}/deseq2", mode: params.publish_dir_mode
 
     // R + DESeq2/fgsea image (containers/r_analysis/Dockerfile). The script
     // itself comes from the pipeline's bin/, which Nextflow puts on the PATH.

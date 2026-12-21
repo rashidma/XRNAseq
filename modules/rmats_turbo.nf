@@ -1,6 +1,6 @@
 process RMATS_TURBO {
     tag "rmats"
-    publishDir "${params.outdir}/rmats", mode: 'copy'
+    publishDir "${params.outdir}/rmats", mode: params.publish_dir_mode
 
     // No usable rmats-turbo tag exists on quay.io/biocontainers as of
     // implementation time -- the upstream-maintained image is the right

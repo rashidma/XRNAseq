@@ -1,6 +1,6 @@
 process STAR_ALIGN_2PASS {
     tag "$sample_id"
-    publishDir "${params.outdir}/star_align", mode: 'copy'
+    publishDir "${params.outdir}/star_align", mode: params.publish_dir_mode, pattern: "*.{out,tab}"   // BAM is published once, under bam/
 
     container 'quay.io/biocontainers/star:2.7.10b--h6b7c446_1'
     label 'process_high_memory'

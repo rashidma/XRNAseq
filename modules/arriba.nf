@@ -1,6 +1,6 @@
 process ARRIBA {
     tag "$sample_id"
-    publishDir "${params.outdir}/arriba", mode: 'copy'
+    publishDir "${params.outdir}/arriba", mode: params.publish_dir_mode
 
     container 'quay.io/biocontainers/arriba:2.5.1--h87b9561_0'
     label 'process_medium'

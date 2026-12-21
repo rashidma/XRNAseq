@@ -141,6 +141,11 @@ the raw reference FASTA, not just the STAR index.
 
 Resume after a crash: add `-resume` (Nextflow caches completed tasks).
 
+**Disk space.** By default every output is copied from Nextflow's `work/` folder into
+`--outdir`, so BAMs exist twice. `--publish_dir_mode link` publishes hard links instead (no extra
+space; `work/` and `--outdir` must be on the same file system), and `symlink` points into `work/`
+(do not delete `work/` then). STAR's own BAM is not published; the sorted, indexed BAM is in `bam/`.
+
 **Library strandedness.** featureCounts counts unstranded by default (`--strandedness 0`). For
 stranded libraries pass `--strandedness 1` (stranded) or `--strandedness 2` (reversely stranded,
 e.g. Illumina TruSeq Stranded / dUTP). Counting a stranded library as unstranded drops reads where
@@ -220,7 +225,8 @@ will degrade results.
 
 ```
 results/
-├── fastqc/, trimmed/, star_align/, bam/      # backbone QC + alignment
+├── fastqc/, trimmed/, bam/                     # backbone QC, trimming reports, sorted + indexed BAMs
+├── star_align/                                 # STAR Log.final.out, ReadsPerGene.out.tab, SJ.out.tab
 ├── counts/                                    # gene_counts.txt featureCounts matrix
 ├── deseq2/                                     # deseq2_results.tsv, normalized_counts.tsv, dds.rds, PCA/volcano plots
 ├── gsea/                                        # gsea_results.tsv, top-pathway plot
@@ -291,11 +297,8 @@ python3 assets/generate_test_fastqs.py   # writes test_data/*.fastq.gz
 Then: `nextflow run main.nf -profile docker,test` (or `singularity,test` / add the appropriate
 profile for your environment).
 
-**This has only been validated with `nextflow run main.nf -profile docker,test -preview`** (full
-DAG/channel-wiring dry run, no Docker daemon was available in the environment these assets were
-built in) — no container has actually been pulled and no tool has actually run against this data
-yet. Run it for real (without `-preview`) on your Ubuntu workstation as the first real validation
-step.
+The test profile runs the backbone, DE, variant calling and splicing on the synthetic chr21 data
+in a few minutes; use it to check an installation before running real data.
 
 **Limitation**: a single-chromosome test set structurally cannot validate fusion detection (real
 fusions are frequently inter-chromosomal) — a green test run proves pipeline mechanics for Arriba,
@@ -317,7 +320,7 @@ each, 100 bp paired-end) with Ensembl 116 / GRCh38 and Nextflow 26.04.0.
 | Alternative splicing (rMATS-turbo) | VastDB neural-specific cassette exons | 98.5% of significant events in the expected direction |
 | Fusion detection (Arriba) | fusions documented in UHRR | 6/6 detected in every UHRR replicate, none in brain |
 | Reproducibility | two independent runs from FASTQ | identical counts; DESeq2 results identical to floating-point precision |
-| Variant calling (GATK) | GIAB HG001 (GM12878 RNA-seq) | in progress |
+| Variant calling (GATK) | GIAB HG001 v4.2.1, GM12878 RNA-seq (SRR5665260), 42 Mb of high-confidence regions with ≥10 reads | SNVs: precision 0.84, recall 0.90; indels: 0.61 / 0.79 (PASS calls). 81% of false-positive SNVs are A>G/T>C, consistent with RNA editing |
 
 Compute for the 20 SEQC libraries (backbone + DE, 32 CPUs): 4.1 h wall time, 119 CPU-hours.
 

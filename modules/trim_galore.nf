@@ -1,6 +1,6 @@
 process TRIM_GALORE {
     tag "$sample_id"
-    publishDir "${params.outdir}/trimmed", mode: 'copy', pattern: "*trimming_report.txt"
+    publishDir "${params.outdir}/trimmed", mode: params.publish_dir_mode, pattern: "*trimming_report.txt"
 
     container 'quay.io/biocontainers/trim-galore:0.6.11--hdfd78af_0'
     label 'process_medium'

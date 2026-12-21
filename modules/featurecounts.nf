@@ -1,6 +1,6 @@
 process FEATURECOUNTS {
     tag "featurecounts"
-    publishDir "${params.outdir}/counts", mode: 'copy'
+    publishDir "${params.outdir}/counts", mode: params.publish_dir_mode
 
     container 'quay.io/biocontainers/subread:2.0.3--h7132678_2'
     label 'process_high'

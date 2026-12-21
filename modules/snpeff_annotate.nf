@@ -1,6 +1,6 @@
 process SNPEFF_ANNOTATE {
     tag "$sample_id"
-    publishDir "${params.outdir}/variant_calling/annotated", mode: 'copy'
+    publishDir "${params.outdir}/variant_calling/annotated", mode: params.publish_dir_mode
 
     // snpEff/SnpSift chosen over VEP: self-contained DB auto-download,
     // simpler to keep working identically across local/Slurm/cloud than

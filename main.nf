@@ -49,6 +49,8 @@ def helpMessage() {
       --single_end    Set true for single-end reads (default: false)
       --strandedness  featureCounts -s: 0 unstranded (default), 1 stranded, 2 reversely stranded
                       (e.g. 2 for Illumina TruSeq Stranded / dUTP libraries)
+      --publish_dir_mode  how outputs reach --outdir: copy (default), link (hard link, no
+                      extra space; same file system as work/), symlink (points into work/)
 
     Modality toggles (see README for the reference files each one needs):
       --run_dge=true/false              gene-level featureCounts -> DESeq2 (default: true)
@@ -116,6 +118,10 @@ def checkParams() {
     }
     if (asBool(params.run_fusion) && (!params.arriba_blacklist || !params.arriba_known_fusions)) {
         log.error "--run_fusion requires --arriba_blacklist and --arriba_known_fusions (download from Arriba's GitHub release tarball for your genome build)."
+        exit 1
+    }
+    if (!(params.publish_dir_mode in ['copy', 'link', 'symlink', 'rellink', 'copyNoFollow', 'move'])) {
+        log.error "--publish_dir_mode must be one of: copy, link, symlink, rellink, copyNoFollow, move."
         exit 1
     }
     if (!(params.strandedness.toString() in ['0', '1', '2'])) {
