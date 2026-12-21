@@ -1,0 +1,31 @@
+cff-version: 1.2.0
+message: "If you use XRNAseq, please cite it as below."
+type: software
+title: "XRNAseq: a multi-modal RNA-seq pipeline"
+abstract: >-
+  Nextflow DSL2 pipeline that runs differential expression (featureCounts, DESeq2),
+  gene-set enrichment (fgsea), RNA-seq variant calling (GATK), fusion detection (Arriba)
+  and alternative splicing (rMATS-turbo) from one STAR alignment per sample.
+authors:
+  - family-names: Rashid
+    given-names: Mamoon
+    affiliation: "King Abdullah International Medical Research Center (KAIMRC), Riyadh, Saudi Arabia"
+version: 1.0.0
+date-released: "2026-12-21"
+doi: 10.5281/zenodo.25477953
+identifiers:
+  - type: doi
+    value: 10.5281/zenodo.25477953
+    description: "Concept DOI: all versions, resolves to the latest"
+  - type: doi
+    value: 10.5281/zenodo.25477954
+    description: "Version 1.0.0"
+repository-code: "https://github.com/rashidma/XRNAseq"
+license: MIT
+keywords:
+  - RNA-seq
+  - Nextflow
+  - differential expression
+  - alternative splicing
+  - gene fusion
+  - variant calling

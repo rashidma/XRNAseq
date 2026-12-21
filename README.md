@@ -1,4 +1,7 @@
-# XRNAseq — Custom Multi-Modal RNA-seq Pipeline (Nextflow DSL2)
+# XRNAseq — Multi-Modal RNA-seq Pipeline (Nextflow DSL2)
+
+[![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.25477953.svg)](https://doi.org/10.5281/zenodo.25477953)
+[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 
 A Nextflow DSL2 pipeline that performs five RNA-seq analysis modalities from one shared
 alignment per sample. It has been run and validated on a local Ubuntu workstation
@@ -330,6 +333,14 @@ MIT — see [LICENSE](LICENSE).
 
 ## Citation
 
-If you use XRNAseq, please cite the repository (a Zenodo DOI will be added with the first
-release) and the tools it runs: STAR, Trim Galore, FastQC, samtools, featureCounts, DESeq2, fgsea,
-GATK, Arriba, rMATS-turbo, MultiQC and Nextflow.
+If you use XRNAseq, please cite the software archive on Zenodo:
+
+> Rashid, M. (2026). XRNAseq: a multi-modal RNA-seq pipeline (Version 1.0.0) [Computer software].
+> Zenodo. https://doi.org/10.5281/zenodo.25477954
+
+- All versions (always resolves to the latest): https://doi.org/10.5281/zenodo.25477953
+- Version 1.0.0: https://doi.org/10.5281/zenodo.25477954
+
+GitHub's "Cite this repository" button gives the same reference in APA and BibTeX
+(from `CITATION.cff`). Please also cite the tools XRNAseq runs: STAR, Trim Galore, FastQC,
+samtools, featureCounts, DESeq2, fgsea, GATK, Arriba, rMATS-turbo, MultiQC and Nextflow.
